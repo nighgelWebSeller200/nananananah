@@ -109,7 +109,7 @@ function paper(bow){
     const write=(s,y,size)=>{x.font='italic bold '+size+'px Georgia, serif';
       x.fillStyle='rgba(255,255,255,.95)';x.fillText(s,2,y+3,330);
       x.fillStyle='#12266b';x.fillText(s,0,y,330)};
-    write('Merry Christmas,',-32,50);write('Nanah!',42,70);
+    write('ilabyo yot',0,70);
   }
   const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return t;
 }
@@ -122,34 +122,23 @@ const wrap=surface(160,50,(u,v)=>{
 });
 mesh(wrap,mat({map:paper(false),side:T.FrontSide,roughness:.8}),all);
 mesh(wrap,mat({map:paper(true),side:T.BackSide,roughness:.8}),all);
-const lilac=mat({color:C('#2f5fd0'),roughness:.3,metalness:.15});
+const lilac=mat({color:C('#3566d6'),roughness:.34,metalness:.2});
 const band=surface(80,2,(u,v)=>wrapPoint(TAU*u,-.17+v*.3,.04));mesh(band,lilac,all);
+// satin bow: two teardrop loops, a wrapped knot and two notched tails
+const bowZ=radius(0)*.95+.09;
 for(const s of [-1,1]){
-  const loop=mesh(new T.TorusGeometry(.25,.055,8,40),lilac,all);loop.position.set(s*.25,.02,.47);loop.scale.set(1.25,.65,.35);loop.rotation.z=s*.35;
+  mesh(surface(48,6,(u,v)=>{
+    const a=Math.PI*u,k=1-.5*v,x=.72*Math.sin(a),y=.24*Math.sin(2*a)+.16*Math.sin(a);
+    return V(s*x*k,y*k+.05*v*Math.sin(a),bowZ+.02+.14*Math.sin(a)+.07*Math.sin(Math.PI*v));
+  }),lilac,all);
+  mesh(surface(10,40,(u,v)=>{
+    const e=u*2-1,w=.075+.07*v,y=-.04-v*(s<0?1.65:1.45)+Math.pow(v,8)*.16*(1-Math.abs(e));
+    return V(s*(.05+.5*Math.pow(v,1.3)+.05*Math.sin(v*7))+e*w,y,
+      radius(y)*.95+.1+.05*Math.sin(v*9)*v+.04*(1-e*e));
+  }),lilac,all);
 }
-mesh(new T.SphereGeometry(.11,16,12),lilac,all).position.set(0,-.02,.49);
-// hanging tails: verlet chains
-const tails=[-1,1].map(s=>{
-  const n=14,p=[...Array(n)].map((_,i)=>V(s*i*.04,-i*.12,.65));
-  const g=surface(1,n-1,()=>V(0,0,0));
-  const m=mesh(g,lilac,scene);m.frustumCulled=false;
-  return {s,p,o:p.map(q=>q.clone()),g};
-});
-function simTails(){
-  all.updateMatrixWorld();
-  for(const t of tails){
-    t.p[0].set(t.s*.07,-.06,.52).applyMatrix4(all.matrixWorld);
-    for(let i=1;i<t.p.length;i++){const q=t.p[i],v=q.clone().sub(t.o[i]).multiplyScalar(.86);if(v.length()<.004)v.set(0,0,0);t.o[i].copy(q);q.add(v);q.y-=.006;}
-    for(let k=0;k<8;k++){
-      for(let i=1;i<t.p.length;i++){const a=t.p[i-1],q=t.p[i],d=q.clone().sub(a).setLength(.13);q.copy(a).add(d)}
-      for(let i=1;i<t.p.length;i++){const l=all.worldToLocal(t.p[i].clone()),r=radius(l.y)+.07,e=Math.hypot(l.x,l.z/.95);
-        if(e<r){l.x*=r/e;l.z*=r/e;t.p[i].copy(all.localToWorld(l));t.o[i].lerp(t.p[i],.8)}}
-    }
-    const a=t.g.attributes.position;
-    t.p.forEach((q,i)=>{const w=i==t.p.length-1?.03:.075;a.setXYZ(i*2,q.x-w,q.y,q.z);a.setXYZ(i*2+1,q.x+w,q.y,q.z)});
-    a.needsUpdate=true;t.g.computeVertexNormals();
-  }
-}
+const knot=mesh(new T.SphereGeometry(.14,24,16),lilac,all);
+knot.position.set(0,0,bowZ+.04);knot.scale.set(1,1.15,.7);
 let yaw=0,spin=0,posX=0,velX=0,goal=0,grab=null;
 const cv=ren.domElement;
 cv.onpointerdown=e=>{grab={x:e.clientX,px:posX};cv.setPointerCapture(e.pointerId)};
@@ -177,7 +166,6 @@ function step(){
     s.a.addScaledVector(s.w,dt).clampScalar(-.3,.3);
     s.g.rotation.set(s.a.y,0,s.a.x);
   }
-  simTails();
 }
 (function loop(now){
   acc+=Math.min(.1,(now-prev)/1000||0);prev=now;
